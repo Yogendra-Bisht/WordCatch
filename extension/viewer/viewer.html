@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WordCatch PDF Reader</title>
+  <link rel="stylesheet" href="../vendor/pdfjs/pdf_viewer.css" />
+  <link rel="stylesheet" href="viewer.css" />
+</head>
+<body data-paper-theme="light" class="wc-text-priority">
+
+  <!-- ── Top Toolbar ──────────────────────────────────────────────────────── -->
+  <header class="wc-topbar">
+    <div class="wc-topbar-left">
+      <div class="wc-brand" title="WordCatch PDF Reader — Double-click any word to look it up">
+        <img src="../icons/48.png" alt="" width="22" height="22" />
+        <span class="wc-brand-name">WordCatch</span>
+      </div>
+
+      <div class="wc-toolbar" role="toolbar" aria-label="PDF viewer controls">
+        <div role="group" aria-label="Panels and files" class="wc-pill-group">
+          <button type="button" id="btn-sidebar" class="wc-tbtn" aria-pressed="false" aria-label="Toggle sidebar" title="Contents, Bookmarks & Quick Lookup">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2.5" y="3.5" width="15" height="13" rx="2.2"/><line x1="7.5" y1="3.5" x2="7.5" y2="16.5"/></svg>
+          </button>
+          <button type="button" id="btn-open-file" class="wc-tbtn" aria-label="Open local PDF" title="Open local PDF file">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.6l1.4 1.5h6A1.5 1.5 0 0 1 17 8v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15V6.5Z"/></svg>
+          </button>
+          <input type="file" id="file-input" accept="application/pdf,.pdf" hidden />
+        </div>
+
+        <div role="group" aria-label="Page navigation" class="wc-pill-group">
+          <button type="button" id="btn-prev" class="wc-tbtn" aria-label="Previous page" title="Previous page">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12.5 5 7.5 10l5 5"/></svg>
+          </button>
+          <label class="wc-page-box" aria-label="Current page number">
+            <input type="number" id="page-num" min="1" value="1" aria-label="Page number" />
+            <span class="wc-page-total">/ <span id="page-count">—</span></span>
+          </label>
+          <button type="button" id="btn-next" class="wc-tbtn" aria-label="Next page" title="Next page">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m7.5 5 5 5-5 5"/></svg>
+          </button>
+        </div>
+
+        <div role="group" aria-label="Zoom controls" class="wc-pill-group wc-zoom-group">
+          <button type="button" id="btn-zoom-out" class="wc-tbtn" aria-label="Zoom out" title="Zoom out (Ctrl + -)">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="5.5" y1="10" x2="14.5" y2="10"/></svg>
+          </button>
+          <button type="button" id="btn-zoom-menu" class="wc-zoom-chip" aria-haspopup="true" aria-expanded="false" aria-label="Zoom options" title="Adjust zoom or fit page">
+            <span id="zoom-label">100%</span>
+            <svg aria-hidden="true" class="wc-caret" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4.5 6 7.5l3-3"/></svg>
+          </button>
+          <button type="button" id="btn-zoom-in" class="wc-tbtn" aria-label="Zoom in" title="Zoom in (Ctrl + +)">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="5.5" y1="10" x2="14.5" y2="10"/><line x1="10" y1="5.5" x2="10" y2="14.5"/></svg>
+          </button>
+        </div>
+
+        <div role="group" aria-label="Reading tools" class="wc-pill-group">
+          <button type="button" id="btn-find" class="wc-tbtn" aria-pressed="false" aria-label="Find in PDF" title="Find in PDF (Ctrl+F)">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="8.5" cy="8.5" r="5"/><line x1="12.5" y1="12.5" x2="17" y2="17"/></svg>
+          </button>
+          <button type="button" id="btn-spread" class="wc-tbtn" aria-pressed="false" aria-label="Toggle two-page spread" title="Two-page spread view">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="4" width="6.5" height="12" rx="1.2"/><rect x="11" y="4" width="6.5" height="12" rx="1.2"/></svg>
+          </button>
+          <button type="button" id="btn-rotate" class="wc-tbtn" aria-label="Rotate 90 degrees clockwise" title="Rotate 90° clockwise">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M15.5 7.5A6 6 0 1 0 16 12"/><polyline points="16 3.5 16 7.5 12 7.5"/></svg>
+          </button>
+          <button type="button" id="btn-bookmark" class="wc-tbtn wc-bm-btn" aria-pressed="false" aria-label="Bookmark current page" title="Bookmark this page">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M5.5 3.5h9a1 1 0 0 1 1 1v12.5l-5.5-3.5L4.5 17V4.5a1 1 0 0 1 1-1Z"/></svg>
+          </button>
+          <button type="button" id="btn-links" class="wc-tbtn wc-tbtn-chip" aria-pressed="false" aria-label="Toggle clickable PDF links" title="Allow clicking links inside PDF (turn off to select text anywhere)">
+            PDF Links
+          </button>
+        </div>
+
+        <div role="group" aria-label="Paper reading theme" class="wc-pill-group wc-theme-pills">
+          <button type="button" class="wc-theme-btn active" data-theme="light" aria-pressed="true" title="Light Paper">Light</button>
+          <button type="button" class="wc-theme-btn" data-theme="sepia" aria-pressed="false" title="Warm Sepia Paper">Sepia</button>
+          <button type="button" class="wc-theme-btn" data-theme="night" aria-pressed="false" title="Night Inverted Paper">Night</button>
+        </div>
+
+        <div role="group" aria-label="Document actions" class="wc-pill-group">
+          <button type="button" id="btn-download" class="wc-tbtn" aria-label="Download PDF" title="Download PDF">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M10 3v9.5m0 0-3.5-3.5M10 12.5l3.5-3.5M4 15.5h12"/></svg>
+          </button>
+          <button type="button" id="btn-print" class="wc-tbtn" aria-label="Print PDF" title="Print PDF">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M5.5 7V3.5h9V7M5.5 14H4a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 4 7h12a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 16 14h-1.5"/><rect x="5.5" y="11" width="9" height="5.5"/></svg>
+          </button>
+          <button type="button" id="btn-native" class="wc-tbtn wc-tbtn-chip hidden" aria-label="Open in Edge native PDF viewer" title="Open this PDF in Edge's built-in viewer">
+            Native
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="wc-topbar-right">
+      <span id="doc-title" class="wc-doc-title" title="">No PDF loaded</span>
+      <label class="wc-auto-toggle" title="Automatically open PDF links in WordCatch Reader">
+        <input type="checkbox" id="toggle-auto-pdf" checked />
+        <span>Auto-open</span>
+      </label>
+    </div>
+
+    <!-- Smooth reading progress bar -->
+    <div id="read-progress" class="wc-progress-bar" aria-hidden="true"></div>
+  </header>
+
+  <!-- ── Lucid Zoom Popover ───────────────────────────────────────────────── -->
+  <div id="zoom-popover" class="wc-zoom-popover hidden" role="dialog" aria-label="Zoom controls">
+    <div class="wc-zp-header">
+      <span>Zoom</span>
+      <strong id="zp-value">100%</strong>
+      <button type="button" id="zp-reset" class="wc-zp-reset">Reset 100%</button>
+    </div>
+    <input type="range" id="zoom-slider" min="35" max="300" step="5" value="100" aria-label="Zoom percentage slider" />
+    <div class="wc-zp-presets">
+      <button type="button" class="wc-zp-btn active" data-zoom="page-width">Fit Width</button>
+      <button type="button" class="wc-zp-btn" data-zoom="page-fit">Fit Page</button>
+      <button type="button" class="wc-zp-btn" data-zoom="auto">Auto</button>
+      <button type="button" class="wc-zp-btn" data-zoom="0.75">75%</button>
+      <button type="button" class="wc-zp-btn" data-zoom="1">100%</button>
+      <button type="button" class="wc-zp-btn" data-zoom="1.25">125%</button>
+      <button type="button" class="wc-zp-btn" data-zoom="1.5">150%</button>
+      <button type="button" class="wc-zp-btn" data-zoom="2">200%</button>
+    </div>
+  </div>
+
+  <!-- ── Find Bar ─────────────────────────────────────────────────────────── -->
+  <div id="find-bar" class="wc-findbar hidden" role="search" aria-label="Find in PDF">
+    <input type="search" id="find-input" placeholder="Find in PDF…" aria-label="Search text in PDF" />
+    <span id="find-count" class="wc-find-count"></span>
+    <button type="button" id="find-prev" class="wc-tbtn" aria-label="Previous match" title="Previous match">▲</button>
+    <button type="button" id="find-next" class="wc-tbtn" aria-label="Next match" title="Next match">▼</button>
+    <label class="wc-find-opt"><input type="checkbox" id="find-highlight" checked /> Highlight all</label>
+    <label class="wc-find-opt"><input type="checkbox" id="find-case" /> Match case</label>
+    <button type="button" id="find-close" class="wc-tbtn" aria-label="Close find bar" title="Close">✕</button>
+  </div>
+
+  <!-- ── Main Workspace ───────────────────────────────────────────────────── -->
+  <div class="wc-workspace">
+
+    <!-- Collapsible Left Sidebar -->
+    <aside id="sidebar" class="wc-sidebar hidden" aria-label="PDF tools sidebar">
+      <div class="wc-sidebar-tabs" role="tablist">
+        <button type="button" class="wc-stab active" data-stab="outline" role="tab" aria-selected="true">Contents</button>
+        <button type="button" class="wc-stab" data-stab="bookmarks" role="tab" aria-selected="false">Bookmarks</button>
+        <button type="button" class="wc-stab" data-stab="lookup" role="tab" aria-selected="false">Quick Lookup</button>
+      </div>
+
+      <div id="stab-outline" class="wc-stab-panel">
+        <div id="outline-list" class="wc-sidebar-empty">No table of contents available.</div>
+      </div>
+
+      <div id="stab-bookmarks" class="wc-stab-panel hidden">
+        <div class="wc-bookmark-actions">
+          <button type="button" id="btn-add-bookmark" class="wc-btn-primary">+ Bookmark Page <span id="bm-current-page">1</span></button>
+        </div>
+        <div id="bookmarks-list" class="wc-bookmarks-list"></div>
+      </div>
+
+      <div id="stab-lookup" class="wc-stab-panel hidden">
+        <p class="wc-lookup-hint">Double-click any selectable word on the PDF, drag-select across words, or type a word below.</p>
+        <form id="quick-lookup-form" class="wc-quick-form">
+          <input type="text" id="quick-word-input" placeholder="Enter a word…" autocomplete="off" />
+          <button type="submit" class="wc-btn-primary">Look up</button>
+        </form>
+        <div id="quick-lookup-result" class="wc-quick-result"></div>
+      </div>
+    </aside>
+
+    <!-- PDF Canvas + TextLayer Viewport -->
+    <main class="wc-stage" id="stage">
+      <div id="no-text-banner" class="wc-notice-bar hidden" role="status">
+        <span>This page appears to be an image / scanned PDF (no selectable text layer).</span>
+        <button type="button" id="btn-open-quick-lookup" class="wc-link-btn">Use Quick Lookup</button>
+        <button type="button" id="btn-dismiss-notice" class="wc-notice-close" aria-label="Dismiss notice">✕</button>
+      </div>
+
+      <div id="viewerContainer" tabindex="0">
+        <div id="viewer" class="pdfViewer"></div>
+      </div>
+
+      <button type="button" id="sel-lookup-pill" class="wc-sel-pill hidden" aria-label="Look up selected word"></button>
+
+      <!-- Floating Zoom Toast on shortcut / pinch -->
+      <div id="zoom-toast" class="wc-zoom-toast hidden" aria-hidden="true">100%</div>
+
+      <!-- Floating Interactive Mini-Dock -->
+      <div id="floating-hud" class="wc-floating-hud hidden" aria-label="Quick reading controls">
+        <span id="hud-page" class="wc-hud-page" title="Click to jump to a page">1 / 1</span>
+        <span class="wc-hud-sep"></span>
+        <button type="button" id="hud-zoom-out" class="wc-hud-btn" title="Zoom out" aria-label="Zoom out">−</button>
+        <button type="button" id="hud-zoom-reset" class="wc-hud-zoom" title="Reset to 100%" aria-label="Reset zoom to 100%">100%</button>
+        <button type="button" id="hud-zoom-in" class="wc-hud-btn" title="Zoom in" aria-label="Zoom in">+</button>
+        <button type="button" id="hud-fit-width" class="wc-hud-btn wc-hud-fit active" aria-pressed="true" title="Fit page width" aria-label="Fit width">Fit</button>
+        <span class="wc-hud-sep"></span>
+        <button type="button" id="hud-top" class="wc-hud-btn" title="Scroll to top" aria-label="Scroll to top">↑</button>
+      </div>
+
+      <!-- Empty / Welcome Dropzone -->
+      <div id="welcome-overlay" class="wc-overlay hidden">
+        <div class="wc-card">
+          <img src="../icons/128.png" alt="WordCatch" width="52" height="52" />
+          <h1>WordCatch PDF Reader</h1>
+          <p>Double-click any word in a PDF or digital e-paper to view its definition and save it to your vocabulary.</p>
+          <div class="wc-card-actions">
+            <button type="button" id="welcome-open-btn" class="wc-btn-primary">Choose Local PDF File</button>
+          </div>
+          <p class="wc-drop-note">Or drag &amp; drop a <code>.pdf</code> file anywhere into this window.</p>
+          <div id="file-access-banner" class="wc-file-banner hidden">
+            <strong>Tip for downloaded PDFs:</strong> Enable <em>"Allow access to file URLs"</em> in Edge Extensions so <code>file:///</code> PDFs open here automatically too.
+            <button type="button" id="btn-open-ext-settings" class="wc-link-btn">Open Extension Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading / Error Overlay -->
+      <div id="status-overlay" class="wc-overlay hidden">
+        <div class="wc-card">
+          <div id="status-spinner" class="wc-spinner-lg"></div>
+          <h2 id="status-title">Loading PDF…</h2>
+          <p id="status-message">Preparing text layer for WordCatch double-click lookup.</p>
+          <div id="status-actions" class="wc-card-actions hidden">
+            <button type="button" id="err-native-btn" class="wc-btn-primary">Open in Edge Native Viewer</button>
+            <button type="button" id="err-file-btn" class="wc-btn-secondary">Pick Local File Instead</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Live status region for screen readers & subtle feedback -->
+  <p id="live-status" class="sr-only" role="status" aria-live="polite"></p>
+
+  <!-- Content script provides the dblclick + closed Shadow DOM tooltip -->
+  <script src="../content/content-script.js"></script>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>
