@@ -28,6 +28,9 @@ const filterApply = document.getElementById('filter-apply');
 const filterClear = document.getElementById('filter-clear');
 const btnLogout   = document.getElementById('btn-logout');
 
+const btnOpenPdfReader = document.getElementById('btn-open-pdf-reader');
+const popupAutoPdf     = document.getElementById('popup-auto-pdf');
+
 // ── State ─────────────────────────────────────────────────────────────────────
 let currentMode = 'login'; // 'login' | 'register'
 
@@ -38,13 +41,43 @@ function sw(message) {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 async function init() {
-  const res = await sw({ type: 'GET_AUTH_STATUS' });
-  if (res?.ok && res.data.isLoggedIn) {
+  const [authRes, pdfRes] = await Promise.all([
+    sw({ type: 'GET_AUTH_STATUS' }),
+    sw({ type: 'GET_PDF_SETTINGS' }),
+  ]);
+
+  if (pdfRes?.ok) {
+    popupAutoPdf.checked = pdfRes.data.autoPdf;
+  }
+
+  if (authRes?.ok && authRes.data.isLoggedIn) {
     showVocabPanel();
   } else {
     showAuthPanel();
   }
 }
+
+// ── PDF Reader controls ───────────────────────────────────────────────────────
+btnOpenPdfReader.addEventListener('click', async () => {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tabUrl = tab?.url || '';
+    const isCurrentPdf = /\.pdf([?#].*)?$/i.test(tabUrl);
+    await sw({
+      type: 'OPEN_PDF_VIEWER',
+      url: isCurrentPdf ? tabUrl : '',
+      tabId: isCurrentPdf ? tab.id : undefined,
+    });
+    window.close();
+  } catch {
+    await sw({ type: 'OPEN_PDF_VIEWER' });
+    window.close();
+  }
+});
+
+popupAutoPdf.addEventListener('change', async () => {
+  await sw({ type: 'SET_AUTO_PDF', enabled: popupAutoPdf.checked });
+});
 
 // ── Panel visibility ──────────────────────────────────────────────────────────
 function showAuthPanel() {

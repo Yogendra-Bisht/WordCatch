@@ -72,6 +72,44 @@ body {
 
 .auth-badge.logged-in { color: var(--green); }
 
+/* ── PDF Reader Bar ─────────────────────────────────────────────────────── */
+.pdf-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.btn-pdf {
+  background: rgba(108, 99, 255, 0.16);
+  color: #b9b3ff;
+  border: 1px solid rgba(108, 99, 255, 0.4);
+}
+
+.btn-pdf:hover:not(:disabled) {
+  background: rgba(108, 99, 255, 0.28);
+  color: #fff;
+}
+
+.pdf-auto-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.pdf-auto-label input {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 /* ── Panels ─────────────────────────────────────────────────────────────── */
 .panel {
   flex: 1;

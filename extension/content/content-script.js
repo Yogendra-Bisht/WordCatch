@@ -157,9 +157,64 @@ function getShadow() {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function extractSentence(node) {
+function getSourceUrl() {
+  if (typeof window.__WORDCATCH_SOURCE_URL__ === 'string') {
+    return window.__WORDCATCH_SOURCE_URL__;
+  }
+  return window.location.href;
+}
+
+function extractPdfTextLayerSentence(textLayer, range) {
+  try {
+    const preRange = document.createRange();
+    preRange.selectNodeContents(textLayer);
+    preRange.setEnd(range.startContainer, range.startOffset);
+
+    const beforeText = preRange.toString().replace(/\s+/g, ' ');
+    const fullText = (textLayer.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!fullText) return '';
+
+    const anchor = beforeText.length;
+    const startSearch = Math.max(0, anchor - 140);
+    const endSearch   = Math.min(fullText.length, anchor + 140);
+    let snippet = fullText.slice(startSearch, endSearch);
+
+    // Trim to nearest sentence punctuation if available inside the window
+    const relAnchor = anchor - startSearch;
+    const prevBreak = Math.max(
+      snippet.lastIndexOf('. ', relAnchor),
+      snippet.lastIndexOf('? ', relAnchor),
+      snippet.lastIndexOf('! ', relAnchor)
+    );
+    if (prevBreak !== -1 && relAnchor - prevBreak < 120) {
+      snippet = snippet.slice(prevBreak + 2);
+    }
+
+    const adjAnchor = Math.max(0, relAnchor - (prevBreak !== -1 && relAnchor - prevBreak < 120 ? prevBreak + 2 : 0));
+    const nextDot = snippet.indexOf('. ', adjAnchor);
+    const nextQ   = snippet.indexOf('? ', adjAnchor);
+    const nextEx  = snippet.indexOf('! ', adjAnchor);
+    const ends = [nextDot, nextQ, nextEx].filter((i) => i !== -1);
+    if (ends.length > 0) {
+      snippet = snippet.slice(0, Math.min(...ends) + 1);
+    }
+
+    return snippet.trim().slice(0, 200);
+  } catch {
+    return (textLayer.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  }
+}
+
+function extractSentence(node, range) {
+  let el = node?.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+
+  // PDF.js renders text inside .textLayer spans; extract window around selection
+  const textLayer = el?.closest?.('.textLayer');
+  if (textLayer && range) {
+    return extractPdfTextLayerSentence(textLayer, range);
+  }
+
   // Walk up to a block element and grab its innerText, capped at 200 chars
-  let el = node;
   const blocks = new Set(['P','LI','TD','H1','H2','H3','H4','H5','H6','BLOCKQUOTE','DIV','SPAN','ARTICLE','SECTION']);
   while (el && el.nodeType === Node.ELEMENT_NODE && !blocks.has(el.tagName)) {
     el = el.parentElement;
@@ -319,7 +374,7 @@ async function handleSave(data, capturedForm, sentence, anchorRect) {
       wordId:          data.wordId,
       capturedForm,
       sentence,
-      url:             window.location.href,
+      url:             getSourceUrl(),
       dateKey,
     });
   } catch (e) {
@@ -355,7 +410,49 @@ function escHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// ── Double-click handler ──────────────────────────────────────────────────────
+// ── Double-click & lookup handler ─────────────────────────────────────────────
+
+function cleanSelectedWord(raw) {
+  const cleaned = String(raw ?? '')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  // FR-1.3 — single word only (no spaces, not empty)
+  if (!cleaned || /\s/.test(cleaned)) return '';
+  // Strip leading/trailing punctuation (FR-1.2)
+  return cleaned.replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
+}
+
+async function performLookup(word, sentence, anchorRect) {
+  currentTooltip = word;
+  showLoadingTooltip(word, anchorRect);
+
+  // FR-1.6 — delegate to service worker, no direct fetch here
+  let response;
+  try {
+    response = await chrome.runtime.sendMessage({
+      type:     'LOOKUP',
+      word,
+      sentence,
+      url:      getSourceUrl(),
+    });
+  } catch (err) {
+    if (currentTooltip !== word) return;
+    showErrorTooltip('Extension context disconnected. Please refresh this page (F5).');
+    return;
+  }
+
+  // Guard against stale response if user triggered another lookup
+  if (currentTooltip !== word) return;
+
+  if (response?.ok) {
+    showDefinitionTooltip(response.data, word, sentence, anchorRect);
+  } else {
+    const msg = response?.error?.code === 'NO_TOKEN'
+      ? 'Sign in to WordCatch via extension popup to look up words.'
+      : (response?.error?.message ?? 'Lookup failed.');
+    showErrorTooltip(msg);
+  }
+}
 
 document.addEventListener('dblclick', async (e) => {
   try {
@@ -365,56 +462,43 @@ document.addEventListener('dblclick', async (e) => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
 
-    const raw = selection.toString().trim();
-
-    // FR-1.3 — single word only (no spaces, not empty)
-    if (!raw || /\s/.test(raw)) return;
-
-    // Strip leading/trailing punctuation (FR-1.2)
-    const word = raw.replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
+    const word = cleanSelectedWord(selection.toString());
     if (!word) return;
 
     const range    = selection.getRangeAt(0);
-    const anchorRect = range.getBoundingClientRect();
-    const sentence = extractSentence(e.target);
+    const rawRect  = range.getBoundingClientRect();
+    const anchorRect = (rawRect.width === 0 && rawRect.height === 0)
+      ? { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }
+      : rawRect;
+    const sentence = extractSentence(e.target, range);
 
-    currentTooltip = word;
-    showLoadingTooltip(word, anchorRect);
-
-    // FR-1.6 — delegate to service worker, no direct fetch here
-    let response;
-    try {
-      response = await chrome.runtime.sendMessage({
-        type:     'LOOKUP',
-        word,
-        sentence,
-        url:      window.location.href,
-      });
-    } catch (err) {
-      if (currentTooltip !== word) return;
-      showErrorTooltip('Extension context disconnected. Please refresh this page (F5).');
-      return;
-    }
-
-    // Guard against stale response if user double-clicked again
-    if (currentTooltip !== word) return;
-
-    if (response?.ok) {
-      showDefinitionTooltip(response.data, word, sentence, anchorRect);
-    } else {
-      const msg = response?.error?.code === 'NO_TOKEN'
-        ? 'Sign in to WordCatch via extension popup to look up words.'
-        : (response?.error?.message ?? 'Lookup failed.');
-      showErrorTooltip(msg);
-    }
+    await performLookup(word, sentence, anchorRect);
   } catch (globalErr) {
     console.warn('[WordCatch] Ignored selection error:', globalErr);
   }
 });
 
+// Allow extension-owned pages (such as our integrated PDF viewer) to trigger the tooltip
+if (window.location.protocol === 'chrome-extension:' || window.location.protocol === 'extension:') {
+  window.addEventListener('wordcatch:lookup', (e) => {
+    const { word, sentence, anchorRect } = e.detail || {};
+    const clean = cleanSelectedWord(word);
+    if (!clean || !anchorRect) return;
+    let resolvedSentence = sentence || '';
+    if (!resolvedSentence) {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        resolvedSentence = extractSentence(sel.anchorNode, sel.getRangeAt(0));
+      }
+    }
+    performLookup(clean, resolvedSentence, anchorRect);
+  });
+}
+
 // FR-7.3 — dismiss on outside click or Escape
 document.addEventListener('click', (e) => {
   if (!currentTooltip) return;
+  if (e.target?.closest?.('#sel-lookup-pill')) return;
   const host = document.getElementById(HOST_ID);
   if (host && !host.contains(e.target)) dismissTooltip();
 }, true);
